@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user information and roles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "worker"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "degreeCertificateUrl": { "type": "string", "description": "URL to degree certificate" },
+        "experienceCertificateUrl": { "type": "string", "description": "URL to experience certificate" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "MaintenanceTask": {
+      "title": "Maintenance Task",
+      "description": "A task that needs to be performed.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner (Admin) UID" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["structural", "electrical", "plumbing", "cleaning", "safety", "other"] },
+        "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly", "yearly", "one-time"] },
+        "lastDone": { "type": "string", "format": "date-time" },
+        "nextDue": { "type": "string", "format": "date-time" },
+        "expiryTime": { "type": "string" },
+        "address": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "contactDetails": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed", "urgent"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "category", "frequency", "nextDue", "status", "createdAt"]
+    },
+    "MaintenanceHistory": {
+      "title": "Maintenance History",
+      "description": "Record of a completed task.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner (Admin) UID" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" },
+        "cost": { "type": "number" },
+        "completedBy": { "type": "string", "description": "Worker UID" }
+      },
+      "required": ["uid", "taskId", "taskTitle", "completedAt", "completedBy"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles collection"
+    },
+    "/tasks/{taskId}": {
+      "schema": "MaintenanceTask",
+      "description": "Global tasks collection"
+    },
+    "/history/{historyId}": {
+      "schema": "MaintenanceHistory",
+      "description": "Global history collection"
+    }
+  }
+}

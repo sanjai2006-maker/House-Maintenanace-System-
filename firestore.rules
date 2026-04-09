@@ -1,0 +1,151 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional)
+    //   - role: string (required, 'admin' | 'worker')
+    //   - createdAt: string (required, ISO 8601)
+    //
+    // Collection: tasks
+    // Document ID: {taskId}
+    // Fields:
+    //   - uid: string (required, owner UID)
+    //   - title: string (required)
+    //   - description: string (optional)
+    //   - category: string (required)
+    //   - frequency: string (required)
+    //   - nextDue: string (required, ISO 8601)
+    //   - status: string (required)
+    //   - latitude: number (optional)
+    //   - longitude: number (optional)
+    //   - createdAt: string (required, ISO 8601)
+    //
+    // Collection: history
+    // Document ID: {historyId}
+    // Fields:
+    //   - uid: string (required, owner UID)
+    //   - taskId: string (required)
+    //   - taskTitle: string (required)
+    //   - completedAt: string (required, ISO 8601)
+    //   - completedBy: string (required, worker UID)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (request.auth.token.email == "sanjai2341a@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isWorker() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'worker';
+    }
+
+    function isVerified() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'verified';
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.role in ['admin', 'worker'] &&
+             isValidEmail(data.email) &&
+             isValidDateString(data.createdAt) &&
+             (!('degreeCertificateUrl' in data) || (data.degreeCertificateUrl is string && data.degreeCertificateUrl.size() < 2000)) &&
+             (!('experienceCertificateUrl' in data) || (data.experienceCertificateUrl is string && data.experienceCertificateUrl.size() < 2000)) &&
+             (!('verificationStatus' in data) || (data.verificationStatus in ['pending', 'verified', 'rejected'])) &&
+             (!('verificationNotes' in data) || (data.verificationNotes is string && data.verificationNotes.size() < 2000));
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['uid', 'title', 'category', 'frequency', 'nextDue', 'status', 'createdAt']) &&
+             data.uid is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.category in ['structural', 'electrical', 'plumbing', 'cleaning', 'safety', 'other'] &&
+             data.frequency in ['daily', 'weekly', 'monthly', 'yearly', 'one-time'] &&
+             isValidDateString(data.nextDue) &&
+             data.status in ['pending', 'completed', 'urgent'] &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidHistory(data) {
+      return data.keys().hasAll(['uid', 'taskId', 'taskTitle', 'completedAt', 'completedBy']) &&
+             data.uid is string &&
+             data.taskId is string &&
+             data.taskTitle is string &&
+             isValidDateString(data.completedAt) &&
+             data.completedBy == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (request.resource.data.role == 'worker' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (isOwner(userId) && request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidTask(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (isAdmin() && request.auth.uid == resource.data.uid && isValidTask(request.resource.data)) ||
+        (isWorker() && isVerified() &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lastDone', 'nextDue']) &&
+         request.resource.data.status in ['pending', 'completed', 'urgent']
+        )
+      );
+      allow delete: if isAdmin() && request.auth.uid == resource.data.uid;
+    }
+
+    match /history/{historyId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (isAdmin() || (isWorker() && isVerified())) && isValidHistory(request.resource.data);
+      allow update: if false; // History should be immutable
+      allow delete: if isAdmin();
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

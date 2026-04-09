@@ -1,0 +1,7 @@
+{
+  "name": "Remix: House Maintenance Management System",
+  "description": "A comprehensive system for homeowners to track and schedule house maintenance tasks like repairs, cleaning, and safety checks.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
