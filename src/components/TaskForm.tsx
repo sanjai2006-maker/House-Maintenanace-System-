@@ -14,8 +14,6 @@ export const TaskForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [expiryMinute, setExpiryMinute] = useState('00');
   const [expiryPeriod, setExpiryPeriod] = useState('PM');
   const [address, setAddress] = useState('');
-  const [latitude, setLatitude] = useState<number | ''>('');
-  const [longitude, setLongitude] = useState<number | ''>('');
   const [contactDetails, setContactDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
@@ -35,8 +33,6 @@ export const TaskForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
-        setLatitude(latitude);
-        setLongitude(longitude);
         
         try {
           // Reverse geocoding using Nominatim (OpenStreetMap)
@@ -47,10 +43,10 @@ export const TaskForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           if (data.display_name) {
             setAddress(data.display_name);
           }
-          toast.success('Location and address captured!');
+          toast.success('Address captured from current location!');
         } catch (err) {
           console.error("Reverse geocoding failed", err);
-          toast.success('Coordinates captured!');
+          toast.error('Failed to get address. Please enter manually.');
         } finally {
           setFetchingLocation(false);
         }
@@ -76,8 +72,6 @@ export const TaskForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         nextDue: new Date(nextDue).toISOString(),
         expiryTime: `${expiryHour}:${expiryMinute} ${expiryPeriod}`,
         address,
-        latitude: latitude === '' ? undefined : latitude,
-        longitude: longitude === '' ? undefined : longitude,
         contactDetails,
         status: 'pending',
       });
@@ -247,48 +241,6 @@ export const TaskForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                 placeholder="e.g., +1 234 567 890"
                 className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-900 transition-all"
               />
-            </div>
-          </div>
-
-          <div className="space-y-4 p-4 bg-zinc-50 rounded-2xl border border-zinc-100">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-2">
-                <MapPin className="w-3 h-3" />
-                GPS Coordinates
-              </label>
-              <button
-                type="button"
-                onClick={handleGetCurrentLocation}
-                disabled={fetchingLocation}
-                className="text-[10px] font-bold text-zinc-900 underline flex items-center gap-1 disabled:opacity-50"
-              >
-                {fetchingLocation ? <Loader2 className="w-3 h-3 animate-spin" /> : <MapPin className="w-3 h-3" />}
-                Use Current Location
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase">Latitude</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                  placeholder="0.0000"
-                  className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:outline-none focus:border-zinc-900 transition-all"
-                />
-              </div>
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase">Longitude</span>
-                <input
-                  type="number"
-                  step="any"
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value === '' ? '' : parseFloat(e.target.value))}
-                  placeholder="0.0000"
-                  className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:outline-none focus:border-zinc-900 transition-all"
-                />
-              </div>
             </div>
           </div>
 

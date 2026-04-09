@@ -79,12 +79,20 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 export const api = {
   auth: {
     loginWithGoogle: async (role: 'admin' | 'worker'): Promise<UserProfile> => {
+      const path = 'users';
       try {
         const result = await signInWithPopup(auth, googleProvider);
         const user = result.user;
         
         // Check if profile exists, if not create it
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        let userDoc;
+        try {
+          userDoc = await getDoc(doc(db, 'users', user.uid));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+          throw error;
+        }
+
         if (!userDoc.exists()) {
           const profile: UserProfile = {
             uid: user.uid,
@@ -94,11 +102,19 @@ export const api = {
             role,
             createdAt: new Date().toISOString(),
           };
-          await setDoc(doc(db, 'users', user.uid), profile);
+          try {
+            await setDoc(doc(db, 'users', user.uid), profile);
+          } catch (error) {
+            handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}`);
+          }
           return profile;
         }
         return userDoc.data() as UserProfile;
       } catch (error) {
+        if (error instanceof Error && error.message.includes('permission')) {
+          // Already handled or needs re-throwing
+          throw error;
+        }
         throw error;
       }
     },
@@ -107,7 +123,14 @@ export const api = {
       try {
         const result = await signInWithEmailAndPassword(auth, email, password);
         const user = result.user;
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        let userDoc;
+        try {
+          userDoc = await getDoc(doc(db, 'users', user.uid));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+          throw error;
+        }
+
         if (!userDoc.exists()) {
           throw new Error('User profile not found');
         }
@@ -132,7 +155,11 @@ export const api = {
           createdAt: new Date().toISOString(),
         };
         
-        await setDoc(doc(db, 'users', user.uid), profile);
+        try {
+          await setDoc(doc(db, 'users', user.uid), profile);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}`);
+        }
         return profile;
       } catch (error) {
         throw error;

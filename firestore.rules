@@ -54,8 +54,9 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated() && (
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-        (request.auth.token.email == "sanjai2341a@gmail.com" && request.auth.token.email_verified == true)
+        (request.auth.token.email == "a.lavanyait@gmail.com") ||
+        (request.auth.token.email == "sanjai2341a@gmail.com") ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
     }
 
@@ -82,7 +83,7 @@ service cloud.firestore {
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
              data.uid == request.auth.uid &&
-             data.email == request.auth.token.email &&
+             (request.auth.token.email == null || data.email == request.auth.token.email) &&
              data.role in ['admin', 'worker'] &&
              isValidEmail(data.email) &&
              isValidDateString(data.createdAt) &&
@@ -104,12 +105,12 @@ service cloud.firestore {
     }
 
     function isValidHistory(data) {
-      return data.keys().hasAll(['uid', 'taskId', 'taskTitle', 'completedAt', 'completedBy']) &&
+      return data.keys().hasAll(['uid', 'taskId', 'taskTitle', 'completedAt', 'completedBy', 'workerUid']) &&
              data.uid is string &&
              data.taskId is string &&
              data.taskTitle is string &&
              isValidDateString(data.completedAt) &&
-             data.completedBy == request.auth.uid;
+             data.workerUid == request.auth.uid;
     }
 
     // ===============================================================
